@@ -53,36 +53,36 @@ class BadgerCardsApi {
   }
 
   async createGame(secretCode: number[]): Promise<CreateGameResponse> {
-    return this.request<CreateGameResponse>('/games', {
+    return this.request<CreateGameResponse>('/api/v1/games', {
       method: 'POST',
       body: JSON.stringify({ secret_code: secretCode }),
     });
   }
 
   async joinGame(gameId: string, role: 'guesser' | 'spectator' = 'guesser'): Promise<JoinGameResponse> {
-    return this.request<JoinGameResponse>(`/games/${gameId}/join`, {
+    return this.request<JoinGameResponse>(`/api/v1/games/${gameId}/join`, {
       method: 'POST',
       body: JSON.stringify({ game_id: gameId, role }),
     });
   }
 
   async makeGuess(gameId: string, guess: number[]): Promise<GuessResponse> {
-    return this.request<GuessResponse>(`/games/${gameId}/guess`, {
+    return this.request<GuessResponse>(`/api/v1/games/${gameId}/guess`, {
       method: 'POST',
       body: JSON.stringify({ guess }),
     });
   }
 
   async getGameStatus(gameId: string): Promise<GameStatusResponse> {
-    return this.request<GameStatusResponse>(`/games/${gameId}`);
+    return this.request<GameStatusResponse>(`/api/v1/games/${gameId}`);
   }
 
   async getGameHistory(limit: number = 10): Promise<any[]> {
-    return this.request<any[]>(`/games/history/list?limit=${limit}`);
+    return this.request<any[]>(`/api/v1/games/history/list?limit=${limit}`);
   }
 
   async getAllGames(limit: number = 20): Promise<GameListItem[]> {
-    return this.request<GameListItem[]>(`/games/all/list?limit=${limit}`);
+    return this.request<GameListItem[]>(`/api/v1/games/all/list?limit=${limit}`);
   }
 
   async healthCheck(): Promise<{ status: string }> {

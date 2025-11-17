@@ -1,24 +1,48 @@
 import json
 import secrets
 from datetime import datetime
+from typing import Optional
 from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Game
-from app.game_logic import check_guess
+from app.core.models import Game
 
 MAX_ATTEMPTS = 5
 
 
 class GameService:
     @staticmethod
-    def generate_game_id() -> str:
+    def _generate_game_id() -> str:
         return secrets.token_urlsafe(8)
     
     @staticmethod
-    async def create_game(redis: Redis, secret_code: list[int], creator_id: str) -> str:
-        game_id = GameService.generate_game_id()
+    def _check_guess(guess: list[int], secret_code: list[int]) -> dict[str, int]:
+        guess_copy = guess.copy()
+        secret_code_copy = secret_code.copy()
+        
+        well_placed = 0
+        misplaced = 0
+        
+        for i in range(len(secret_code_copy)):
+            if secret_code_copy[i] == guess_copy[i]:
+                well_placed += 1
+                secret_code_copy[i] = -1
+                guess_copy[i] = -1
+        
+        for i in range(len(guess_copy)):
+            if guess_copy[i] != -1:
+                try:
+                    misplaced_index = secret_code_copy.index(guess_copy[i])
+                    misplaced += 1
+                    secret_code_copy[misplaced_index] = -1
+                except ValueError:
+                    pass
+        
+        return {"well_placed": well_placed, "misplaced": misplaced}
+    
+    async def create_game(self, redis: Redis, secret_code: list[int], creator_id: str) -> str:
+        game_id = self._generate_game_id()
         
         game_data = {
             "secret_code": json.dumps(secret_code),
@@ -34,8 +58,27 @@ class GameService:
         
         return game_id
     
-    @staticmethod
-    async def join_game(redis: Redis, game_id: str, player_id: str, role: str = "guesser") -> dict:
+    async def get_player_role(self, redis: Redis, game_id: str, player_id: str) -> Optional[str]:
+        game_exists = await redis.exists(f"game:{game_id}")
+        if not game_exists:
+            return None
+        
+        game_data = await redis.hgetall(f"game:{game_id}")
+        creator_id = game_data.get("creator_id", "")
+        guesser_id = game_data.get("guesser_id", "")
+        
+        if creator_id == player_id:
+            return "creator"
+        elif guesser_id == player_id:
+            return "guesser"
+        else:
+            is_spectator = await redis.sismember(f"game:{game_id}:spectators", player_id)
+            if is_spectator:
+                return "spectator"
+        
+        return None
+    
+    async def join_game(self, redis: Redis, game_id: str, player_id: str, role: str = "guesser") -> dict:
         game_exists = await redis.exists(f"game:{game_id}")
         if not game_exists:
             return {"success": False, "role": None, "message": "Game not found"}
@@ -68,8 +111,59 @@ class GameService:
         
         return {"success": False, "role": None, "message": "Invalid role"}
     
-    @staticmethod
-    async def make_guess(redis: Redis, game_id: str, guess: list[int], player_id: str) -> dict | None:
+    async def get_game_status_for_join(self, redis: Redis, game_id: str, player_id: str) -> Optional[dict]:
+        player_role = await self.get_player_role(redis, game_id, player_id)
+        
+        if player_role == "guesser":
+            game_data = await redis.hgetall(f"game:{game_id}")
+            if game_data:
+                game_status = game_data.get("status", "active")
+                return {
+                    "game_id": game_id,
+                    "status": game_status,
+                    "message": "You are already a guesser in this game",
+                    "role": "guesser"
+                }
+        
+        return None
+    
+    async def get_game_status_after_join(self, redis: Redis, game_id: str) -> str:
+        game_data = await redis.hgetall(f"game:{game_id}")
+        return game_data.get("status", "waiting")
+    
+    async def join_game_with_response(
+        self, 
+        redis: Redis, 
+        game_id: str, 
+        player_id: str, 
+        role: str
+    ) -> dict:
+        existing_status = await self.get_game_status_for_join(redis, game_id, player_id)
+        if existing_status:
+            return {
+                "game_id": existing_status["game_id"],
+                "status": existing_status["status"],
+                "message": existing_status["message"],
+                "role": existing_status["role"],
+                "success": True
+            }
+        
+        result = await self.join_game(redis, game_id, player_id, role)
+        
+        if not result["success"]:
+            return result
+        
+        game_status = await self.get_game_status_after_join(redis, game_id)
+        
+        return {
+            "game_id": game_id,
+            "status": game_status,
+            "message": result["message"],
+            "role": result["role"],
+            "success": True
+        }
+    
+    async def make_guess(self, redis: Redis, game_id: str, guess: list[int], player_id: str) -> Optional[dict]:
         game_data = await redis.hgetall(f"game:{game_id}")
         
         if not game_data:
@@ -85,7 +179,7 @@ class GameService:
         secret_code = json.loads(game_data["secret_code"])
         attempts = json.loads(game_data["attempts"])
         
-        result = check_guess(guess, secret_code)
+        result = self._check_guess(guess, secret_code)
         
         attempt = {
             "guess": guess,
@@ -97,7 +191,6 @@ class GameService:
         is_correct = result["well_placed"] == 4
         total_attempts = len(attempts)
         
-        # Game ends if code is guessed correctly OR max attempts reached
         is_game_over = is_correct or total_attempts >= MAX_ATTEMPTS
         new_status = "completed" if is_game_over else game_data["status"]
         
@@ -117,34 +210,27 @@ class GameService:
             "is_game_over": is_game_over
         }
     
-    @staticmethod
-    async def get_player_role(redis: Redis, game_id: str, player_id: str) -> str | None:
-        game_exists = await redis.exists(f"game:{game_id}")
-        if not game_exists:
-            return None
+    async def make_guess_and_save_if_completed(
+        self, 
+        redis: Redis, 
+        db: AsyncSession, 
+        game_id: str, 
+        guess: list[int], 
+        player_id: str
+    ) -> Optional[dict]:
+        result = await self.make_guess(redis, game_id, guess, player_id)
         
-        game_data = await redis.hgetall(f"game:{game_id}")
-        creator_id = game_data.get("creator_id", "")
-        guesser_id = game_data.get("guesser_id", "")
+        if result and result.get("is_game_over", False):
+            await self.save_to_history(redis, db, game_id)
         
-        if creator_id == player_id:
-            return "creator"
-        elif guesser_id == player_id:
-            return "guesser"
-        else:
-            is_spectator = await redis.sismember(f"game:{game_id}:spectators", player_id)
-            if is_spectator:
-                return "spectator"
-        
-        return None
+        return result
     
-    @staticmethod
-    async def get_game_status(redis: Redis, game_id: str, db: AsyncSession = None, player_id: str = None) -> dict | None:
+    async def get_game_status(self, redis: Redis, game_id: str, db: Optional[AsyncSession] = None, player_id: Optional[str] = None) -> Optional[dict]:
         game_data = await redis.hgetall(f"game:{game_id}")
         
         player_role = None
         if player_id:
-            player_role = await GameService.get_player_role(redis, game_id, player_id)
+            player_role = await self.get_player_role(redis, game_id, player_id)
         
         if game_data:
             attempts = json.loads(game_data["attempts"])
@@ -153,7 +239,6 @@ class GameService:
             secret_code = json.loads(game_data.get("secret_code", "[]"))
             game_status = game_data.get("status", "")
             
-            # Return secret_code only for creator or when game is completed
             result = {
                 "game_id": game_id,
                 "status": game_status,
@@ -169,7 +254,7 @@ class GameService:
             
             return result
         
-        if db is not None:
+        if db:
             result = await db.execute(
                 select(Game).where(Game.id == game_id)
             )
@@ -184,13 +269,12 @@ class GameService:
                     "player_role": None,
                     "creator_id": None,
                     "guesser_id": None,
-                    "secret_code": game.secret_code  # Always return for completed games
+                    "secret_code": game.secret_code
                 }
         
         return None
     
-    @staticmethod
-    async def save_to_history(redis: Redis, db: AsyncSession, game_id: str):
+    async def save_to_history(self, redis: Redis, db: AsyncSession, game_id: str):
         game_data = await redis.hgetall(f"game:{game_id}")
         
         if not game_data or game_data["status"] != "completed":
@@ -216,8 +300,7 @@ class GameService:
         
         await redis.delete(f"game:{game_id}")
     
-    @staticmethod
-    async def get_history(db: AsyncSession, limit: int = 10) -> list[Game]:
+    async def get_history(self, db: AsyncSession, limit: int = 10) -> list[Game]:
         result = await db.execute(
             select(Game)
             .order_by(Game.completed_at.desc())
@@ -225,8 +308,22 @@ class GameService:
         )
         return list(result.scalars().all())
     
-    @staticmethod
-    async def get_all_games(redis: Redis, db: AsyncSession, limit: int = 20) -> list[dict]:
+    async def get_history_as_dicts(self, db: AsyncSession, limit: int = 10) -> list[dict]:
+        games = await self.get_history(db, limit)
+        return [
+            {
+                "id": game.id,
+                "secret_code": game.secret_code,
+                "attempts": game.attempts,
+                "status": game.status,
+                "created_at": game.created_at,
+                "completed_at": game.completed_at,
+                "total_attempts": game.total_attempts
+            }
+            for game in games
+        ]
+    
+    async def get_all_games(self, redis: Redis, db: AsyncSession, limit: int = 20) -> list[dict]:
         games = []
         
         cursor = 0
@@ -254,7 +351,7 @@ class GameService:
                     "is_active": True
                 })
         
-        completed_games = await GameService.get_history(db, limit)
+        completed_games = await self.get_history(db, limit)
         for game in completed_games:
             games.append({
                 "id": game.id,

@@ -1,5 +1,8 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import Button from '../components/common/Button';
+import { commonStyles } from '../styles/commonStyles';
+import { COLORS, SPACING, FONT_SIZES } from '../utils/constants';
 
 interface RoleSelectionScreenProps {
   onCreateGame: () => void;
@@ -11,93 +14,41 @@ const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({
   onJoinGame,
 }) => {
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Badger Cards</Text>
-      <Text style={styles.subtitle}>Test App - Code Breaking Game</Text>
+    <View style={commonStyles.centeredContainer}>
+      <Text style={commonStyles.title}>Badger Cards</Text>
+      <Text style={commonStyles.subtitle}>Test App - Code Breaking Game</Text>
       
       <View style={styles.buttonsContainer}>
-        <Pressable
-          style={({ pressed }) => [
-            styles.button,
-            styles.createButton,
-            pressed && styles.pressedButton,
-          ]}
-          onPress={onCreateGame}
-        >
-          <Text style={styles.buttonText}>Create Game</Text>
+        <View style={styles.buttonWrapper}>
+          <Button variant="primary" size="large" onPress={onCreateGame}>
+            Create Game
+          </Button>
           <Text style={styles.buttonSubtext}>Set a secret code</Text>
-        </Pressable>
+        </View>
 
-        <Pressable
-          style={({ pressed }) => [
-            styles.button,
-            styles.joinButton,
-            pressed && styles.pressedButton,
-          ]}
-          onPress={onJoinGame}
-        >
-          <Text style={styles.buttonText}>Join Game</Text>
+        <View style={styles.buttonWrapper}>
+          <Button variant="secondary" size="large" onPress={onJoinGame}>
+            Join Game
+          </Button>
           <Text style={styles.buttonSubtext}>Enter game ID</Text>
-        </Pressable>
+        </View>
       </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#f7f9fc',
-    padding: 20,
-  },
-  title: {
-    fontSize: 36,
-    fontWeight: 'bold',
-    color: '#2c3e50',
-    marginBottom: 10,
-    textAlign: 'center',
-  },
-  subtitle: {
-    fontSize: 18,
-    color: '#7f8c8d',
-    marginBottom: 60,
-    textAlign: 'center',
-  },
   buttonsContainer: {
     width: '100%',
-    gap: 20,
+    gap: SPACING.xl,
   },
-  button: {
-    padding: 25,
-    borderRadius: 15,
+  buttonWrapper: {
     alignItems: 'center',
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-  },
-  createButton: {
-    backgroundColor: '#3498db',
-  },
-  joinButton: {
-    backgroundColor: '#2ecc71',
-  },
-  pressedButton: {
-    opacity: 0.8,
-    transform: [{ scale: 0.98 }],
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: 22,
-    fontWeight: 'bold',
-    marginBottom: 5,
   },
   buttonSubtext: {
-    color: '#ecf0f1',
-    fontSize: 14,
+    color: COLORS.text.secondary,
+    fontSize: FONT_SIZES.sm,
+    marginTop: SPACING.xs,
   },
 });
 

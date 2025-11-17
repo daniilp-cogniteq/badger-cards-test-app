@@ -1,5 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
+import { View, Text, TextInput, StyleSheet } from 'react-native';
+import Button from '../components/common/Button';
+import ErrorDisplay from '../components/common/ErrorDisplay';
+import { commonStyles } from '../styles/commonStyles';
+import { validateGameId } from '../utils/gameUtils';
+import { SPACING } from '../utils/constants';
 
 interface JoinGameScreenProps {
   onGameIdEntered: (gameId: string) => void;
@@ -11,24 +16,25 @@ const JoinGameScreen: React.FC<JoinGameScreenProps> = ({ onGameIdEntered, onBack
   const [error, setError] = useState<string | null>(null);
 
   const handleContinue = () => {
-    if (!gameId.trim()) {
-      setError('Please enter a game ID');
+    const trimmedId = gameId.trim();
+    if (!validateGameId(trimmedId)) {
+      setError('Please enter a valid game ID');
       return;
     }
 
     setError(null);
-    onGameIdEntered(gameId.trim());
+    onGameIdEntered(trimmedId);
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Join Game</Text>
-      <Text style={styles.instructions}>
+    <View style={commonStyles.centeredContainer}>
+      <Text style={commonStyles.title}>Join Game</Text>
+      <Text style={commonStyles.subtitle}>
         Enter the Game ID to join the game
       </Text>
 
       <TextInput
-        style={styles.input}
+        style={commonStyles.input}
         placeholder="Enter Game ID"
         value={gameId}
         onChangeText={(text) => {
@@ -40,105 +46,38 @@ const JoinGameScreen: React.FC<JoinGameScreenProps> = ({ onGameIdEntered, onBack
         editable={true}
       />
 
-      {error && <Text style={styles.errorText}>{error}</Text>}
+      {error && <ErrorDisplay error={error} style={styles.errorContainer} />}
 
       <View style={styles.buttonsContainer}>
-        <Pressable
-          style={({ pressed }) => [
-            styles.button,
-            styles.joinButton,
-            !gameId.trim() && styles.disabledButton,
-            pressed && styles.pressedButton,
-          ]}
+        <Button
+          variant="secondary"
+          size="large"
           onPress={handleContinue}
-          disabled={!gameId.trim()}
+          disabled={!validateGameId(gameId.trim())}
         >
-          <Text style={styles.buttonText}>Continue</Text>
-        </Pressable>
+          Continue
+        </Button>
 
-        <Pressable
-          style={({ pressed }) => [
-            styles.button,
-            styles.backButton,
-            pressed && styles.pressedButton,
-          ]}
+        <Button
+          variant="cancel"
+          size="medium"
           onPress={onBack}
         >
-          <Text style={styles.backButtonText}>Back</Text>
-        </Pressable>
+          Back
+        </Button>
       </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#f7f9fc',
-    padding: 20,
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#2c3e50',
-    marginBottom: 15,
-  },
-  instructions: {
-    fontSize: 16,
-    color: '#7f8c8d',
-    textAlign: 'center',
-    marginBottom: 40,
-    paddingHorizontal: 20,
-  },
-  input: {
-    width: '100%',
-    backgroundColor: '#fff',
-    padding: 15,
-    borderRadius: 10,
-    fontSize: 18,
-    borderWidth: 2,
-    borderColor: '#bdc3c7',
-    marginBottom: 10,
-    textAlign: 'center',
-  },
-  errorText: {
-    color: '#e74c3c',
-    fontSize: 14,
-    marginBottom: 20,
-  },
   buttonsContainer: {
     width: '100%',
-    gap: 15,
-    marginTop: 20,
+    gap: SPACING.md,
+    marginTop: SPACING.xl,
   },
-  button: {
-    padding: 15,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  joinButton: {
-    backgroundColor: '#2ecc71',
-  },
-  backButton: {
-    backgroundColor: '#95a5a6',
-  },
-  disabledButton: {
-    backgroundColor: '#bdc3c7',
-  },
-  pressedButton: {
-    opacity: 0.8,
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  backButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
+  errorContainer: {
+    marginBottom: SPACING.md,
   },
 });
 

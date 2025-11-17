@@ -2,10 +2,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.config import settings
-from app.database import engine, Base
-from app.redis_client import close_redis
-from app.routers import games
+from app.core.config import settings
+from app.core.database import engine, Base
+from app.core.redis_client import close_redis
+from app.api.v1.routers import games
 
 
 @asynccontextmanager
@@ -30,14 +30,13 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization", "X-Player-ID"],
 )
 
-app.include_router(games.router)
+app.include_router(games.router, prefix="/api/v1")
 
 
 @app.get("/health")
 async def health_check():
     return {"status": "healthy"}
-

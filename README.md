@@ -57,16 +57,22 @@ Games      Storage
 badger-cards-test/
 ├── backend/           # FastAPI application
 │   ├── app/
-│   │   ├── routers/   # API endpoints
-│   │   ├── config.py  # Configuration
-│   │   ├── database.py # PostgreSQL setup
-│   │   ├── redis_client.py # Redis setup
-│   │   ├── models.py  # SQLAlchemy models
-│   │   ├── schemas.py # Pydantic schemas
-│   │   ├── services.py # Business logic
-│   │   ├── game_logic.py # Game algorithm
+│   │   ├── api/
+│   │   │   └── v1/
+│   │   │       ├── routers/   # API endpoints
+│   │   │       ├── services/  # Business logic
+│   │   │       └── schemas.py  # Pydantic schemas
+│   │   ├── core/      # Core functionality
+│   │   │   ├── config.py      # Configuration
+│   │   │   ├── database.py    # PostgreSQL setup
+│   │   │   ├── redis_client.py # Redis setup
+│   │   │   └── models.py      # SQLAlchemy models
 │   │   └── main.py    # FastAPI app
+│   ├── tests/         # Test suite
+│   │   ├── conftest.py # Pytest fixtures
+│   │   └── test_game_service.py
 │   ├── requirements.txt
+│   ├── .env.example
 │   └── Dockerfile
 ├── mobile/            # Expo React Native app
 │   ├── screens/       # App screens
@@ -125,7 +131,12 @@ pip install -r requirements.txt
 ```
 
 3. **Configure environment variables:**
-Create `backend/.env`:
+Copy `backend/.env.example` to `backend/.env` and update if needed:
+```bash
+cp backend/.env.example backend/.env
+```
+
+Default values:
 ```env
 DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/badger_cards
 REDIS_URL=redis://localhost:6379/0
@@ -204,7 +215,7 @@ The mobile app automatically generates and stores a player ID.
 ### Create Game
 
 ```http
-POST /games
+POST /api/v1/games
 Content-Type: application/json
 X-Player-ID: <player-id>
 
@@ -222,7 +233,7 @@ Response:
 ### Join Game
 
 ```http
-POST /games/{game_id}/join
+POST /api/v1/games/{game_id}/join
 Content-Type: application/json
 X-Player-ID: <player-id>
 
@@ -242,7 +253,7 @@ Response:
 ### Make Guess
 
 ```http
-POST /games/{game_id}/guess
+POST /api/v1/games/{game_id}/guess
 Content-Type: application/json
 X-Player-ID: <player-id>
 
@@ -267,7 +278,7 @@ Response:
 ### Get Game Status
 
 ```http
-GET /games/{game_id}
+GET /api/v1/games/{game_id}
 X-Player-ID: <player-id>
 
 Response:
@@ -292,7 +303,7 @@ Response:
 ### Get All Games (Active + History)
 
 ```http
-GET /games/history/list?limit=10
+GET /api/v1/games/history/list?limit=10
 X-Player-ID: <player-id>
 
 Response:
@@ -318,19 +329,21 @@ Response:
 ### Get Game History (Completed Only)
 
 ```http
-GET /games/history/{game_id}
+GET /api/v1/games/history/list?limit=10
 X-Player-ID: <player-id>
 
 Response:
-{
-  "id": "abc123xyz",
-  "secret_code": [1, 2, 3, 4],
-  "attempts": [...],
-  "status": "completed",
-  "created_at": "2025-11-17T10:00:00",
-  "completed_at": "2025-11-17T10:05:00",
-  "total_attempts": 5
-}
+[
+  {
+    "id": "abc123xyz",
+    "secret_code": [1, 2, 3, 4],
+    "attempts": [...],
+    "status": "completed",
+    "created_at": "2025-11-17T10:00:00",
+    "completed_at": "2025-11-17T10:05:00",
+    "total_attempts": 5
+  }
+]
 ```
 
 ## 🗄️ Data Storage
@@ -453,7 +466,13 @@ docker exec -it badger_cards_postgres psql -U postgres -d badger_cards
 
 # Run backend tests
 cd backend
-python test_api.py
+pytest tests/
+
+# Or run specific test file
+pytest tests/test_game_service.py
+
+# Run with coverage
+pytest tests/ --cov=app --cov-report=html
 ```
 
 ### Testing the API
@@ -463,19 +482,19 @@ python test_api.py
 3. **cURL Examples**:
 ```bash
 # Create a game
-curl -X POST http://localhost:8000/games \
+curl -X POST http://localhost:8000/api/v1/games \
   -H "Content-Type: application/json" \
   -H "X-Player-ID: test-player-1" \
   -d '{"secret_code": [1, 2, 3, 4]}'
 
 # Join the game
-curl -X POST http://localhost:8000/games/{game_id}/join \
+curl -X POST http://localhost:8000/api/v1/games/{game_id}/join \
   -H "Content-Type: application/json" \
   -H "X-Player-ID: test-player-2" \
   -d '{"role": "guesser"}'
 
 # Make a guess
-curl -X POST http://localhost:8000/games/{game_id}/guess \
+curl -X POST http://localhost:8000/api/v1/games/{game_id}/guess \
   -H "Content-Type: application/json" \
   -H "X-Player-ID: test-player-2" \
   -d '{"guess": [1, 2, 3, 5]}'

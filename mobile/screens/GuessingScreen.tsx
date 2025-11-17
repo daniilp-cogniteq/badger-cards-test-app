@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import GuessInput from '../components/GuessInput';
 import GuessHistory from '../components/GuessHistory';
+import Button from '../components/common/Button';
+import ErrorDisplay from '../components/common/ErrorDisplay';
+import { commonStyles } from '../styles/commonStyles';
+import { COLORS, SPACING, FONT_SIZES, FONT_WEIGHTS } from '../utils/constants';
 
 interface Guess {
   id: number;
@@ -47,7 +51,7 @@ const GuessingScreen: React.FC<GuessingScreenProps> = ({
   };
 
   return (
-    <View style={styles.container}>
+    <View style={commonStyles.container}>
       <View style={styles.header}>
         <Text style={styles.gameIdText}>Game: {gameId.toUpperCase()}</Text>
         <Text style={styles.attemptsText}>Attempts left: {attemptsLeft}</Text>
@@ -58,23 +62,17 @@ const GuessingScreen: React.FC<GuessingScreenProps> = ({
       <View style={styles.bottomContainer}>
         <View style={styles.inputContainer}>
           <GuessInput code={currentGuess} onCodeChange={setCurrentGuess} />
-          {error && <Text style={styles.errorText}>{error}</Text>}
-          <Pressable
-            style={({ pressed }) => [
-              styles.submitButton,
-              (!canSubmit || loading) && styles.disabledButton,
-              pressed && canSubmit && styles.pressedButton,
-            ]}
+          {error && <ErrorDisplay error={error} style={styles.errorContainer} />}
+          <Button
+            variant="primary"
+            size="large"
             onPress={handleSubmit}
-            disabled={!canSubmit || loading}
-            role="button"
+            disabled={!canSubmit}
+            loading={loading}
+            style={styles.submitButton}
           >
-            {loading ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.buttonText}>Submit Guess</Text>
-            )}
-          </Pressable>
+            Submit Guess
+          </Button>
         </View>
       </View>
     </View>
@@ -82,74 +80,44 @@ const GuessingScreen: React.FC<GuessingScreenProps> = ({
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f7f9fc',
-  },
   header: {
-    padding: 15,
-    backgroundColor: '#fff',
+    padding: SPACING.md,
+    backgroundColor: COLORS.background.white,
     borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
-    gap: 8,
+    borderBottomColor: COLORS.border.light,
+    gap: SPACING.xs,
   },
   gameIdText: {
     textAlign: 'center',
-    fontSize: 14,
-    color: '#7f8c8d',
-    fontWeight: '600',
+    fontSize: FONT_SIZES.sm,
+    color: COLORS.text.secondary,
+    fontWeight: FONT_WEIGHTS.semibold,
   },
   attemptsText: {
     textAlign: 'center',
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#3498db',
+    fontSize: FONT_SIZES.md,
+    fontWeight: FONT_WEIGHTS.bold,
+    color: COLORS.primary,
   },
   historyContainer: {
     flex: 1,
   },
   bottomContainer: {
-    backgroundColor: '#fff',
+    backgroundColor: COLORS.background.white,
     borderTopWidth: 1,
-    borderTopColor: '#e0e0e0',
-    paddingVertical: 20,
-    paddingHorizontal: 15,
+    borderTopColor: COLORS.border.light,
+    paddingVertical: SPACING.xl,
+    paddingHorizontal: SPACING.md,
   },
   inputContainer: {
     alignItems: 'center',
   },
-  errorText: {
-    color: '#e74c3c',
-    fontSize: 14,
-    marginTop: 10,
+  errorContainer: {
+    marginTop: SPACING.sm,
   },
   submitButton: {
-    marginTop: 20,
-    backgroundColor: '#3498db',
-    paddingVertical: 15,
-    paddingHorizontal: 40,
-    borderRadius: 12,
+    marginTop: SPACING.xl,
     minWidth: 200,
-    alignItems: 'center',
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-  },
-  disabledButton: {
-    backgroundColor: '#bdc3c7',
-    elevation: 0,
-    shadowOpacity: 0,
-  },
-  pressedButton: {
-    backgroundColor: '#2980b9',
-    transform: [{ scale: 0.98 }],
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: 'bold',
   },
 });
 

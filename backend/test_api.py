@@ -20,7 +20,7 @@ async def test_game_flow():
     async with httpx.AsyncClient() as client:
         print("1. Creating game...")
         response = await client.post(
-            f"{BASE_URL}/games",
+            f"{BASE_URL}/api/v1/games",
             json={"secret_code": [1, 2, 3, 4]},
             headers=headers_player1
         )
@@ -29,7 +29,7 @@ async def test_game_flow():
         
         print(f"\n2. Joining game {game_id} as guesser...")
         response = await client.post(
-            f"{BASE_URL}/games/{game_id}/join",
+            f"{BASE_URL}/api/v1/games/{game_id}/join",
             json={"role": "guesser"},
             headers=headers_player2
         )
@@ -44,7 +44,7 @@ async def test_game_flow():
         
         for guess in guesses:
             response = await client.post(
-                f"{BASE_URL}/games/{game_id}/guess",
+                f"{BASE_URL}/api/v1/games/{game_id}/guess",
                 json={"guess": guess},
                 headers=headers_player2
             )
@@ -57,7 +57,7 @@ async def test_game_flow():
         
         print(f"\n4. Getting game status...")
         response = await client.get(
-            f"{BASE_URL}/games/{game_id}",
+            f"{BASE_URL}/api/v1/games/{game_id}",
             headers=headers_player1
         )
         if response.status_code == 404:
@@ -67,7 +67,7 @@ async def test_game_flow():
         
         print(f"\n5. Getting game history...")
         response = await client.get(
-            f"{BASE_URL}/games/history/list?limit=5",
+            f"{BASE_URL}/api/v1/games/history/list?limit=5",
             headers=headers_player1
         )
         history = response.json()

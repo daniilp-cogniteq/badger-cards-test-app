@@ -1,19 +1,20 @@
 import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  FlatList,
-  StyleSheet,
-  ActivityIndicator,
-  Pressable,
-  RefreshControl,
-} from 'react-native';
+import { View, Text, FlatList, StyleSheet, Pressable, RefreshControl } from 'react-native';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import type { RouteProp } from '@react-navigation/native';
 import { api } from '../api';
 import { GameHistory, HistoryStackParamList } from '../navigation.types';
 import { GameListItem } from '../types';
+import StatusBadge from '../components/common/StatusBadge';
+import LoadingSpinner from '../components/common/LoadingSpinner';
+import ErrorDisplay from '../components/common/ErrorDisplay';
+import EmptyState from '../components/common/EmptyState';
+import Button from '../components/common/Button';
+import { commonStyles } from '../styles/commonStyles';
+import { formatDateTime, getRelativeTime } from '../utils/dateUtils';
+import { getScoreColor, getStatusColor } from '../utils/gameUtils';
+import { COLORS, SPACING, FONT_SIZES, FONT_WEIGHTS } from '../utils/constants';
 
 type HistoryScreenNavigationProp = StackNavigationProp<HistoryStackParamList, 'HistoryList'>;
 type HistoryScreenRouteProp = RouteProp<HistoryStackParamList, 'HistoryList'>;
@@ -45,14 +46,12 @@ const HistoryScreen: React.FC<HistoryScreenProps> = () => {
     loadGames();
   }, []);
 
-  // Refresh games when screen is focused
   useFocusEffect(
     React.useCallback(() => {
       loadGames();
     }, [])
   );
 
-  // Show game details if gameIdToShow is provided
   useEffect(() => {
     const gameIdToShow = route.params?.gameIdToShow;
     if (gameIdToShow) {
@@ -78,7 +77,6 @@ const HistoryScreen: React.FC<HistoryScreenProps> = () => {
 
   const handleGamePress = async (game: GameListItem) => {
     if (game.is_active) {
-      // Show join options screen - backend will handle role checking
       navigation.navigate('GameJoinOptions', { gameId: game.id });
     } else if (!game.is_active) {
       const fullGameData = await api.getGameHistory(20);
@@ -89,39 +87,11 @@ const HistoryScreen: React.FC<HistoryScreenProps> = () => {
     }
   };
 
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { 
-      hour: '2-digit', 
-      minute: '2-digit' 
-    });
-  };
-
-  const getScoreColor = (attempts: number) => {
-    if (attempts <= 3) return '#2ecc71';
-    if (attempts <= 5) return '#f39c12';
-    if (attempts <= 7) return '#e67e22';
-    return '#e74c3c';
-  };
-
   const renderGameItem = ({ item }: { item: GameListItem }) => {
-    const getStatusColor = () => {
-      if (item.status === 'completed') return '#2ecc71';
-      if (item.status === 'active') return '#f39c12';
-      return '#94a3b8';
-    };
-
-    const getStatusLabel = () => {
-      if (item.is_active) {
-        return item.status === 'active' ? 'LIVE' : 'WAITING';
-      }
-      return 'COMPLETED';
-    };
-
     return (
       <Pressable
         style={({ pressed }) => [
-          styles.gameCard,
+          commonStyles.card,
           pressed && styles.gameCardPressed,
           item.is_active && styles.activeGameCard,
         ]}
@@ -138,28 +108,26 @@ const HistoryScreen: React.FC<HistoryScreenProps> = () => {
           <Text style={styles.gameId}>
             {item.id.toUpperCase().substring(0, 8)}...
           </Text>
-          <View style={[styles.badge, { backgroundColor: getStatusColor() }]}>
-            <Text style={styles.badgeText}>{getStatusLabel()}</Text>
-          </View>
+          <StatusBadge status={item.status} isActive={item.is_active} />
         </View>
 
         <View style={styles.gameInfo}>
-          <View style={styles.infoRow}>
-            <Text style={styles.label}>Attempts:</Text>
-            <Text style={[styles.value, { color: getScoreColor(item.total_attempts) }]}>
+          <View style={commonStyles.row}>
+            <Text style={commonStyles.label}>Attempts:</Text>
+            <Text style={[commonStyles.value, { color: getScoreColor(item.total_attempts) }]}>
               {item.total_attempts}
             </Text>
           </View>
 
-          <View style={styles.infoRow}>
-            <Text style={styles.label}>Created:</Text>
-            <Text style={styles.value}>{formatDate(item.created_at)}</Text>
+          <View style={commonStyles.row}>
+            <Text style={commonStyles.label}>Created:</Text>
+            <Text style={commonStyles.value}>{getRelativeTime(item.created_at)}</Text>
           </View>
 
           {item.completed_at && (
-            <View style={styles.infoRow}>
-              <Text style={styles.label}>Completed:</Text>
-              <Text style={styles.value}>{formatDate(item.completed_at)}</Text>
+            <View style={commonStyles.row}>
+              <Text style={commonStyles.label}>Completed:</Text>
+              <Text style={commonStyles.value}>{getRelativeTime(item.completed_at)}</Text>
             </View>
           )}
         </View>
@@ -173,37 +141,33 @@ const HistoryScreen: React.FC<HistoryScreenProps> = () => {
 
   if (loading) {
     return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#3498db" />
-        <Text style={styles.loadingText}>Loading history...</Text>
+      <View style={commonStyles.centeredContainer}>
+        <LoadingSpinner message="Loading history..." />
       </View>
     );
   }
 
   if (error) {
     return (
-      <View style={styles.centerContainer}>
-        <Text style={styles.errorText}>{error}</Text>
-        <Pressable style={styles.retryButton} onPress={loadGames}>
-          <Text style={styles.retryButtonText}>Retry</Text>
-        </Pressable>
+      <View style={commonStyles.centeredContainer}>
+        <ErrorDisplay error={error} onRetry={loadGames} />
       </View>
     );
   }
 
   if (games.length === 0) {
     return (
-      <View style={styles.centerContainer}>
-        <Text style={styles.emptyText}>No completed games yet</Text>
-        <Text style={styles.emptySubtext}>
-          Play some games and they will appear here!
-        </Text>
+      <View style={commonStyles.centeredContainer}>
+        <EmptyState
+          title="No games yet"
+          message="Play some games and they will appear here!"
+        />
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <View style={commonStyles.container}>
       <FlatList
         data={games}
         renderItem={renderGameItem}
@@ -218,30 +182,8 @@ const HistoryScreen: React.FC<HistoryScreenProps> = () => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f7f9fc',
-  },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#f7f9fc',
-    padding: 20,
-  },
   listContent: {
-    padding: 15,
-  },
-  gameCard: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 15,
-    marginBottom: 15,
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+    padding: SPACING.md,
   },
   gameCardPressed: {
     opacity: 0.8,
@@ -249,7 +191,7 @@ const styles = StyleSheet.create({
   },
   activeGameCard: {
     borderWidth: 2,
-    borderColor: '#f39c12',
+    borderColor: COLORS.warning,
     backgroundColor: '#fffbf5',
   },
   liveBadge: {
@@ -258,11 +200,11 @@ const styles = StyleSheet.create({
     right: -8,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#e74c3c',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    backgroundColor: COLORS.danger,
+    paddingHorizontal: SPACING.xs,
+    paddingVertical: SPACING.xs / 2,
     borderRadius: 12,
-    gap: 4,
+    gap: SPACING.xs / 2,
     elevation: 3,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
@@ -273,106 +215,34 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#fff',
+    backgroundColor: COLORS.text.white,
   },
   liveText: {
-    color: '#fff',
-    fontSize: 10,
-    fontWeight: 'bold',
+    color: COLORS.text.white,
+    fontSize: FONT_SIZES.xs,
+    fontWeight: FONT_WEIGHTS.bold,
   },
   gameHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: SPACING.md,
   },
   gameId: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#7f8c8d',
-  },
-  badge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  badgeText: {
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: 'bold',
+    fontSize: FONT_SIZES.sm,
+    fontWeight: FONT_WEIGHTS.semibold,
+    color: COLORS.text.secondary,
   },
   gameInfo: {
-    gap: 8,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  label: {
-    fontSize: 14,
-    color: '#95a5a6',
-    fontWeight: '500',
-  },
-  value: {
-    fontSize: 14,
-    color: '#2c3e50',
-  },
-  secretCode: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#3498db',
-    letterSpacing: 2,
-  },
-  status: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#95a5a6',
-  },
-  statusCompleted: {
-    color: '#2ecc71',
+    gap: SPACING.xs,
   },
   tapHint: {
-    marginTop: 10,
-    fontSize: 12,
-    color: '#bdc3c7',
+    marginTop: SPACING.sm,
+    fontSize: FONT_SIZES.xs,
+    color: COLORS.border.medium,
     fontStyle: 'italic',
-    textAlign: 'center',
-  },
-  loadingText: {
-    marginTop: 10,
-    fontSize: 16,
-    color: '#7f8c8d',
-  },
-  errorText: {
-    fontSize: 16,
-    color: '#e74c3c',
-    textAlign: 'center',
-    marginBottom: 20,
-  },
-  retryButton: {
-    backgroundColor: '#3498db',
-    paddingHorizontal: 30,
-    paddingVertical: 12,
-    borderRadius: 10,
-  },
-  retryButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  emptyText: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#2c3e50',
-    marginBottom: 10,
-  },
-  emptySubtext: {
-    fontSize: 14,
-    color: '#7f8c8d',
     textAlign: 'center',
   },
 });
 
 export default HistoryScreen;
-
