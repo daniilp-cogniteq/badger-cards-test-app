@@ -1,6 +1,10 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { PlayerRole } from '../types';
+import GameIdDisplay from '../components/common/GameIdDisplay';
+import Button from '../components/common/Button';
+import { commonStyles } from '../styles/commonStyles';
+import { COLORS, SPACING, FONT_SIZES, FONT_WEIGHTS } from '../utils/constants';
 
 interface GameResultScreenProps {
   playerRole: PlayerRole | null;
@@ -47,10 +51,16 @@ export const GameResultScreen: React.FC<GameResultScreenProps> = ({
 
   const getTitleColor = () => {
     if (playerRole === 'guesser') {
-      return isWinner ? '#2ecc71' : '#e74c3c';
+      return isWinner ? COLORS.success : COLORS.danger;
     } else {
-      return isWinner ? '#e74c3c' : '#2ecc71';
+      return isWinner ? COLORS.danger : COLORS.success;
     }
+  };
+
+  const getRoleLabel = () => {
+    if (playerRole === 'guesser') return 'Guesser';
+    if (playerRole === 'creator') return 'Creator';
+    return 'Spectator';
   };
 
   return (
@@ -65,10 +75,7 @@ export const GameResultScreen: React.FC<GameResultScreenProps> = ({
         </View>
 
         <View style={styles.statsContainer}>
-          <View style={styles.statItem}>
-            <Text style={styles.statLabel}>Game ID</Text>
-            <Text style={styles.statValue}>{gameId}</Text>
-          </View>
+          <GameIdDisplay gameId={gameId} showLabel={true} style={styles.gameIdDisplay} />
 
           <View style={styles.statItem}>
             <Text style={styles.statLabel}>Secret Code</Text>
@@ -82,27 +89,27 @@ export const GameResultScreen: React.FC<GameResultScreenProps> = ({
 
           <View style={styles.statItem}>
             <Text style={styles.statLabel}>Your Role</Text>
-            <Text style={styles.statValue}>
-              {playerRole === 'guesser' ? 'Guesser' : playerRole === 'creator' ? 'Creator' : 'Spectator'}
-            </Text>
+            <Text style={styles.statValue}>{getRoleLabel()}</Text>
           </View>
         </View>
 
-        <TouchableOpacity
-          style={[styles.button, styles.primaryButton]}
+        <Button
+          variant="primary"
+          size="large"
           onPress={onViewDetails}
+          style={styles.button}
         >
-          <Text style={styles.buttonText}>View Game Details</Text>
-        </TouchableOpacity>
+          View Game Details
+        </Button>
 
-        <TouchableOpacity
-          style={[styles.button, styles.secondaryButton]}
+        <Button
+          variant="secondary"
+          size="large"
           onPress={onNewGame}
+          style={styles.button}
         >
-          <Text style={[styles.buttonText, styles.secondaryButtonText]}>
-            Start New Game
-          </Text>
-        </TouchableOpacity>
+          Start New Game
+        </Button>
       </View>
     </View>
   );
@@ -114,7 +121,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#1a1a2e',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 20,
+    padding: SPACING.xl,
   },
   content: {
     width: '100%',
@@ -123,19 +130,19 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 48,
-    fontWeight: 'bold',
-    marginBottom: 20,
+    fontWeight: FONT_WEIGHTS.bold,
+    marginBottom: SPACING.xl,
     textAlign: 'center',
   },
   messageContainer: {
     backgroundColor: '#16213e',
     borderRadius: 12,
-    padding: 20,
-    marginBottom: 30,
+    padding: SPACING.xl,
+    marginBottom: SPACING.xxxl,
     width: '100%',
   },
   message: {
-    fontSize: 18,
+    fontSize: FONT_SIZES.lg,
     color: '#e0e0e0',
     textAlign: 'center',
     lineHeight: 24,
@@ -144,50 +151,33 @@ const styles = StyleSheet.create({
     width: '100%',
     backgroundColor: '#16213e',
     borderRadius: 12,
-    padding: 20,
-    marginBottom: 30,
-    gap: 15,
+    padding: SPACING.xl,
+    marginBottom: SPACING.xxxl,
+    gap: SPACING.md,
+  },
+  gameIdDisplay: {
+    marginBottom: SPACING.md,
   },
   statItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 8,
+    paddingVertical: SPACING.xs,
     borderBottomWidth: 1,
     borderBottomColor: '#0f3460',
   },
   statLabel: {
-    fontSize: 14,
+    fontSize: FONT_SIZES.sm,
     color: '#94a3b8',
-    fontWeight: '500',
+    fontWeight: FONT_WEIGHTS.medium,
   },
   statValue: {
-    fontSize: 16,
+    fontSize: FONT_SIZES.md,
     color: '#e0e0e0',
-    fontWeight: 'bold',
+    fontWeight: FONT_WEIGHTS.bold,
   },
   button: {
     width: '100%',
-    padding: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  primaryButton: {
-    backgroundColor: '#4a90e2',
-  },
-  secondaryButton: {
-    backgroundColor: 'transparent',
-    borderWidth: 2,
-    borderColor: '#4a90e2',
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  secondaryButtonText: {
-    color: '#4a90e2',
+    marginBottom: SPACING.md,
   },
 });
-
